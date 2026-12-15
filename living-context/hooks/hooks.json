@@ -1,5 +1,5 @@
 {
-    "description": "Living Context: put the Context pack for the Jira Work item a prompt names in context before the model answers; point the agent at the repository, the Work item and the Entries where it edits; name Claude Code as the Client on each record_context call; ask once at the end to record what the session learned. No hook records anything.",
+    "description": "Living Context: put the Context pack for the Jira Work item a prompt names in context before the model answers; point the agent at the repository, the Work item and the Entries where it edits; tell each new sub-agent the session's Work items and repository; name Claude Code as the Client on each record_context call; ask the main agent once at the end, and each sub-agent once before it hands back, to record what it learned. No hook records anything.",
     "hooks": {
         "UserPromptSubmit": [
             {
@@ -63,6 +63,28 @@
                     {
                         "type": "command",
                         "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/stop-net.sh\"",
+                        "timeout": 10
+                    }
+                ]
+            }
+        ],
+        "SubagentStart": [
+            {
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/subagent-start.sh\"",
+                        "timeout": 10
+                    }
+                ]
+            }
+        ],
+        "SubagentStop": [
+            {
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/subagent-net.sh\"",
                         "timeout": 10
                     }
                 ]

@@ -2,8 +2,11 @@
 # Shared by the Living Context command hooks (spec §12.2). Sourced, never run.
 #
 # POSIX sh plus git: no jq, no bash. Each hook reads Claude Code's hook JSON
-# on stdin and keeps its state in ${CLAUDE_PLUGIN_DATA}/sessions/<session_id>/.
-# A hook never fails the agent: any problem ends it quietly with status 0.
+# on stdin and keeps its state per agent: the main agent's in
+# ${CLAUDE_PLUGIN_DATA}/sessions/<session_id>/, a sub-agent's, which shares
+# its session's id, in .../sessions/<session_id>/agents/<agent_id>/. The
+# session's Work item keys are the session's, in its own directory. A hook
+# never fails the agent: any problem ends it quietly with status 0.
 
 set -f
 # Byte-wise ranges, so [A-Z] in a key and the session id's characters mean
@@ -12,6 +15,8 @@ LC_ALL=C
 export LC_ALL
 
 soh=$(printf '\001')
+# A Work item key, as an extended regular expression: SHOP-142.
+key_pattern='[A-Z][A-Z0-9]+-[0-9]+'
 tab=$(printf '\t')
 
 # The hook's JSON on stdin, on one line: JSON strings hold no raw line
@@ -66,10 +71,64 @@ json_escape() {
         sed -e ':a' -e '$!N' -e '$!ba' -e 's/\n/\\n/g'
 }
 
-# Reads the input and finds this session's state directory, $state, making it
-# and marking it in use. Sets $session, $sessions, $state and $cwd. Fails, so
-# the hook does nothing, without a plugin data directory or a usable session.
-hook_start() {
+# json_top_level NAME: the value of the top-level field NAME, as it is in the JSON:
+# a string with its quotes and still escaped, a literal (true, null, a
+# number), or just `{` or `[` for an object or array. Empty when the input
+# has no such top-level field; a field of the same name inside another
+# field's value, as in `tool_input`, is never taken for it.
+json_top_level() {
+    json_tokens | awk -v key="\"$1\"" '
+function walk(text,    i, c) {
+    for (i = 1; i <= length(text); i++) {
+        c = substr(text, i, 1)
+        if (c == "{" || c == "[") {
+            depth++
+        } else if (c == "}" || c == "]") {
+            depth--
+        }
+    }
+}
+BEGIN { depth = 0; state = "seek" }
+state == "value" { print; exit }
+state == "key" && /^[ \t]*:/ {
+    rest = $0
+    sub(/^[ \t]*:[ \t]*/, "", rest)
+    if (rest == "") {
+        # A string, on the next line.
+        state = "value"
+        next
+    }
+    if (rest ~ /^[{[]/) {
+        print substr(rest, 1, 1)
+    } else {
+        sub(/[], \t}].*$/, "", rest)
+        print rest
+    }
+    exit
+}
+# A string equal to the name, but a value, not the key.
+state == "key" { state = "seek" }
+/^"/ {
+    if (depth == 1 && $0 == key) {
+        state = "key"
+    }
+    next
+}
+{ walk($0) }
+'
+}
+
+# hook_input [main-agent|sub-agent]: reads the input and names the state
+# directories, making and touching none. Sets $session, $agent (empty for the
+# main agent), $sessions, $session_state (the session's directory, shared by
+# its agents), $state (this agent's own: the session's for the main agent,
+# agents/<agent_id>/ under it for a sub-agent) and $cwd, the input's `cwd`,
+# empty when it isn't a directory. Fails, so the hook does nothing, without a
+# plugin data directory, a usable session id, or with an `agent_id` that
+# isn't a usable id: a sub-agent's state is never pooled with the main
+# agent's. `main-agent`, for a hook only the main agent's input should reach,
+# fails too for an input with an `agent_id`; `sub-agent` for one with none.
+hook_input() {
     read_input
     case ${CLAUDE_PLUGIN_DATA:-} in
         /*) ;;
@@ -79,34 +138,107 @@ hook_start() {
     case $session in
         '' | *[!A-Za-z0-9_-]*) return 1 ;;
     esac
+    # Only a hook inside a sub-agent is sent an `agent_id`.
+    agent=$(json_top_level agent_id)
+    case $agent in
+        '') ;;
+        \"*\")
+            agent=${agent#\"}
+            agent=${agent%\"}
+            case $agent in
+                '' | *[!A-Za-z0-9_-]*) return 1 ;;
+            esac
+            ;;
+        *) return 1 ;;
+    esac
+    case ${1:-}:$agent in
+        main-agent:?* | sub-agent:) return 1 ;;
+    esac
     sessions=${CLAUDE_PLUGIN_DATA%/}/sessions
-    state=$sessions/$session
-    mkdir -p "$state" 2>/dev/null || return 1
-    # A session in use is never one the 7-day cleanup removes.
-    touch "$state" 2>/dev/null
+    session_state=$sessions/$session
+    state=$session_state${agent:+/agents/$agent}
     cwd=$(json_string cwd | json_unescape)
-    [ -d "$cwd" ] || cwd=$PWD
+    [ -d "$cwd" ] || cwd=
     return 0
 }
 
-# mark NAME: makes this session's state file NAME, quietly. Not with `:`: a
+# hook_start [main-agent|sub-agent]: hook_input, for a hook that keeps state:
+# also makes this agent's directory and marks the session in use, and takes
+# the hook's own working directory for a `cwd` that isn't one. Fails as
+# hook_input does, before it makes or touches any directory, or when it
+# can't make this agent's.
+hook_start() {
+    hook_input "${1:-}" || return 1
+    mkdir -p "$state" 2>/dev/null || return 1
+    # A session in use, by any of its agents, is never one the 7-day cleanup
+    # removes; it removes a session's directory whole, agents/ with it.
+    touch "$session_state" 2>/dev/null
+    [ -n "$cwd" ] || cwd=$PWD
+    return 0
+}
+
+# mark NAME: makes this agent's state file NAME, quietly. Not with `:`: a
 # failed redirection on a special builtin ends a POSIX shell.
 mark() {
     printf '' 2>/dev/null >>"$state/$1"
 }
 
-# marked NAME: whether this session's state file NAME exists.
+# marked NAME: whether this agent's state file NAME exists.
 marked() {
     [ -e "$state/$1" ]
 }
 
-# note NAME LINE: adds LINE to this session's state file NAME, unless it is
-# there already; fails when it was there, or can't be added.
-note() {
-    if grep -Fqx -- "$2" "$state/$1" 2>/dev/null; then
+# add_line FILE LINE: adds LINE to FILE, unless it is there already; fails
+# when it was there, or can't be added.
+add_line() {
+    if grep -Fqx -- "$2" "$1" 2>/dev/null; then
         return 1
     fi
-    printf '%s\n' "$2" 2>/dev/null >>"$state/$1"
+    printf '%s\n' "$2" 2>/dev/null >>"$1"
+}
+
+# note NAME LINE: adds LINE to this agent's state file NAME, as add_line.
+note() {
+    add_line "$state/$1" "$2"
+}
+
+# note_key KEY: adds Work item KEY to the session's `keys`, shared by all its
+# agents, as add_line.
+note_key() {
+    add_line "$session_state/keys" "$1"
+}
+
+# has_keys: whether the session has noted any Work item key.
+has_keys() {
+    [ -s "$session_state/keys" ]
+}
+
+# session_keys: the Work item keys the session noted, one per line, in the
+# order it noted them; nothing when it noted none.
+session_keys() {
+    grep -E "^$key_pattern\$" "$session_state/keys" 2>/dev/null
+}
+
+# add_context EVENT TEXT: adds TEXT to the agent's context, as the JSON
+# output Claude Code reads for EVENT's `additionalContext`.
+add_context() {
+    printf '{"hookSpecificOutput":{"hookEventName":"%s","additionalContext":"%s"}}\n' \
+        "$1" "$(json_escape "$2")"
+}
+
+# remind_to_record REASON: blocks the running agent from stopping with
+# REASON, at most once in that agent's state (its `stop-nudged`), when the
+# session named a Work item and this agent edited files but recorded nothing.
+# Never while the agent is already continuing for a stop hook, nor when it
+# can't tell, nor when it can't note that it asked.
+remind_to_record() {
+    [ "$(json_literal stop_hook_active)" = false ] || return 0
+    has_keys || return 0
+    marked edited || return 0
+    ! marked recorded || return 0
+    ! marked stop-nudged || return 0
+    mark stop-nudged || return 0
+    printf '{"decision":"block","reason":"%s"}\n' "$(json_escape "$1")"
 }
 
 # has_git: whether git is there to ask.

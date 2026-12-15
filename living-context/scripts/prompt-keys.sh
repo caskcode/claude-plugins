@@ -3,7 +3,8 @@
 # current branch names, the first time this session, one line pointing the
 # agent at the repository and at the key's Context pack; the model judges
 # whether a key-shaped word such as UTF-8 is a Work item. Also deletes session
-# state older than 7 days. State: `keys`. Records nothing.
+# state older than 7 days. State: the session's `keys`, shared by all its
+# agents. Records nothing.
 
 [ -r "${0%/*}/common.sh" ] || exit 0
 # shellcheck source-path=SCRIPTDIR source=common.sh
@@ -11,14 +12,16 @@
 
 hook_start || exit 0
 
-# Sessions not touched for 7 days; this one was touched by hook_start.
+# Sessions not touched for 7 days, each with its sub-agents' state; this one
+# was touched by hook_start, as every state-keeping hook of any of its
+# agents touches it.
 (cd "$sessions" 2>/dev/null && find . ! -name . -prune -type d -mtime +6 -exec rm -rf {} + 2>/dev/null)
 
 # keys_in: the key-shaped words on stdin, one per line, each once, in order.
 keys_in() {
-    sed -E 's/[A-Z][A-Z0-9]+-[0-9]+/\
-&\
-/g' | sed -n -E '/^[A-Z][A-Z0-9]+-[0-9]+$/p' | awk '!seen[$0]++'
+    sed -E "s/$key_pattern/\\
+&\\
+/g" | sed -n -E "/^$key_pattern\$/p" | awk '!seen[$0]++'
 }
 
 # Only the prompt is searched: a key in `cwd` or `transcript_path` is no
@@ -37,7 +40,7 @@ repository=$(repository_of "$cwd")
 nl='
 '
 for key in $(printf '%s\n%s\n' "$prompt_keys" "$branch_keys" | awk 'NF && !seen[$0]++'); do
-    note keys "$key" || continue
+    note_key "$key" || continue
 
     clauses=
     if [ -n "$repository" ]; then

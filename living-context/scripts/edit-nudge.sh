@@ -1,9 +1,10 @@
 #!/bin/sh
-# PostToolUse on Edit|Write|MultiEdit|NotebookEdit (spec §12.2). On the first
-# edit in a directory this session, asks the agent to read that directory's
-# Entries with search_context before changing files there. Notes that the
-# session edited files, for the Stop net. State: `dirs`, `edited`. Records
-# nothing.
+# PostToolUse on Edit|Write|MultiEdit|NotebookEdit (spec §12.2). On an
+# agent's first edit in a directory, asks it to read that directory's Entries
+# with search_context before changing files there: each sub-agent is asked
+# for itself, apart from the main agent and the others. Notes that the agent
+# edited files, for the Stop net. State: the agent's `dirs`, `edited`.
+# Records nothing.
 
 [ -r "${0%/*}/common.sh" ] || exit 0
 # shellcheck source-path=SCRIPTDIR source=common.sh
@@ -33,7 +34,7 @@ repository=$(repository_of "$dir")
 path=$(git -C "$dir" rev-parse --show-prefix 2>/dev/null) || exit 0
 [ -n "$path" ] || exit 0
 
-printf '{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"%s"}}\n' \
-    "$(json_escape "Living Context: call search_context { repository: $repository, path: $path } before changing files here.")"
+add_context PostToolUse \
+    "Living Context: call search_context { repository: $repository, path: $path } before changing files here."
 
 exit 0

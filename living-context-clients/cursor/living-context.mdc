@@ -65,6 +65,10 @@ Name the Scope tags explicitly; every Entry needs at least one:
 
 When an Entry looks wrong or out of date, or an open question is answered, record a new Entry with the old one's id in `references`, and tell the engineer. The new Entry is the change: never edit an Entry.
 
+### Sub-agents
+
+When you hand work on a Work item to a sub-agent, name the Work item key in its prompt and tell it to follow the Living Context skill and record what it learns.
+
 ## Ending the turn
 
 ### Recording before the end

@@ -7,13 +7,13 @@ description: Records what a coding session learns on a Jira work item as Living 
 
 Living Context keeps what the team learns on Jira work items as Entries: decisions, gotchas, workarounds, assumptions and open questions. Each Entry is recorded on one Work item and reaches later ones through its Scope tags: components, parent, labels and code paths. A Context pack brings a Work item's Entries into your context. Your part is Capture: record what a teammate will need as the work goes, and read what the team already knows before you change code.
 
-The plugin's hooks fetch and remind: they put the pack in context when a prompt names a Work item, name the repository, ask you to search a directory on your first edit in it, and ask once at the end when nothing was recorded. Hooks never record; recording is yours.
+The plugin's hooks fetch and remind: they put the pack in context when a prompt names a Work item, name the repository, tell each new sub-agent the session's Work items, ask you to search a directory on your first edit in it, and ask once at the end, and each sub-agent once before it hands back, when it edited files and recorded nothing. Hooks never record; recording is yours.
 
 ## Starting work
 
 ### Missing pack
 
-A prompt naming a Work item usually brings its pack, and for each key in the prompt or the branch a line such as "Living Context: repository is caskcode/fernhill-shop-demo (git remote origin). If no Living Context pack for SHOP-142 is in your context, call get_context SHOP-142." When the prompt names a Jira work item and no pack for it is in context, call `get_context` with its key yourself. A line "Living Context couldn't fetch the pack for SHOP-142: …" is a failed call: handle it as When a Living Context tool fails says.
+A prompt naming a Work item usually brings its pack, and for each key in the prompt or the branch a line such as "Living Context: repository is caskcode/fernhill-shop-demo (git remote origin). If no Living Context pack for SHOP-142 is in your context, call get_context SHOP-142." When the prompt names a Jira work item and no pack for it is in context, call `get_context` with its key yourself. A sub-agent gets no pack and no such line, but one line naming the session's Work items, such as "Living Context: this session is on SHOP-142 (repository is caskcode/fernhill-shop-demo). If your task is on one of these and no Living Context pack for it is in your context, call get_context with its key." A line "Living Context couldn't fetch the pack for SHOP-142: …" is a failed call: handle it as When a Living Context tool fails says.
 
 ### When a Living Context tool fails
 
@@ -66,6 +66,10 @@ For the repository, in `paths` and as `search_context`'s `repository`, use the o
 ### Changes
 
 When an Entry looks wrong or out of date, or an open question is answered, record a new Entry with the old one's id in `references`, and tell the engineer. The new Entry is the change: never edit an Entry.
+
+### Sub-agents
+
+When you hand work on a Work item to a sub-agent, name the Work item key in its prompt and tell it to follow the Living Context skill and record what it learns.
 
 ## Ending the turn
 

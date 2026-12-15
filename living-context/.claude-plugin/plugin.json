@@ -5,5 +5,6 @@
     "author": {
         "name": "CaskCode"
     },
-    "keywords": ["jira", "context", "atlassian", "forge"]
+    "keywords": ["jira", "context", "atlassian", "forge"],
+    "icon": "./logo.svg"
 }
