@@ -1,0 +1,63 @@
+{
+    "description": "TokenLens: the Collector's mod, sending on every turn (spec §5.2), and the /token-lens:* commands (connect, disconnect, status, exclude, include) as sh hooks that block their expansion, so no model turn runs (spec §5.1).",
+    "modules": ["../mod/register.ts"],
+    "hooks": {
+        "UserPromptExpansion": [
+            {
+                "matcher": "^token-lens:connect$",
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/connect.sh\"",
+                        "timeout": 60,
+                        "onFailure": "block"
+                    }
+                ]
+            },
+            {
+                "matcher": "^token-lens:disconnect$",
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/disconnect.sh\"",
+                        "timeout": 60,
+                        "onFailure": "block"
+                    }
+                ]
+            },
+            {
+                "matcher": "^token-lens:status$",
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/status.sh\"",
+                        "timeout": 60,
+                        "onFailure": "block"
+                    }
+                ]
+            },
+            {
+                "matcher": "^token-lens:exclude$",
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/exclude.sh\"",
+                        "timeout": 60,
+                        "onFailure": "block"
+                    }
+                ]
+            },
+            {
+                "matcher": "^token-lens:include$",
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/include.sh\"",
+                        "timeout": 60,
+                        "onFailure": "block"
+                    }
+                ]
+            }
+        ]
+    }
+}

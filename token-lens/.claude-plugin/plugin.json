@@ -1,0 +1,11 @@
+{
+    "name": "token-lens",
+    "displayName": "TokenLens",
+    "version": "0.1.0",
+    "description": "TokenLens: count the tokens Claude Code spends on each Jira Work item, from the session transcripts on this machine, and send them to the TokenLens app on your Jira site.",
+    "author": {
+        "name": "CaskCode"
+    },
+    "keywords": ["jira", "tokens", "usage", "atlassian", "forge"],
+    "icon": "./logo.svg"
+}

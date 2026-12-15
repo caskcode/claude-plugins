@@ -9,6 +9,11 @@
             "name": "living-context",
             "source": "./living-context",
             "description": "The team's recorded decisions, gotchas, workarounds, assumptions and open questions for the Jira work item you're on, in context before Claude answers."
+        },
+        {
+            "name": "token-lens",
+            "source": "./token-lens",
+            "description": "TokenLens: count the tokens Claude Code spends on each Jira Work item, from the session transcripts on this machine, and send them to the TokenLens app on your Jira site."
         }
     ]
 }
