@@ -24,7 +24,7 @@ export const COLLECTOR_NAME = 'token-lens-claude-code';
  * test holds this to. A 400 stops sending until the plugin updates past it
  * (spec §5.5).
  */
-export const COLLECTOR_VERSION = '0.1.0';
+export const COLLECTOR_VERSION = '0.2.0';
 
 /** One model call (spec §4.1): a main response, or one advisor iteration of it. */
 export interface UsageRecordItem {

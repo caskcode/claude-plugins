@@ -13,7 +13,7 @@ The Collector for TokenLens, a Forge app for Jira that counts the tokens Claude 
 /token-lens:connect acme.atlassian.net
 ```
 
-`/token-lens:connect <site>` opens TokenLens's Connect page on your site and prints the link too. Open the printed link yourself where no browser opens, in a browser signed in to the site; if you weren't signed in, sign in, then open the printed link again. Click Connect there, and paste the command it shows back into Claude Code: `/token-lens:connect tl1_…`. The code lasts 10 minutes.
+`/token-lens:connect <site>` opens TokenLens in your Jira personal settings on that site and prints the link too. Open the printed link yourself where no browser opens, in a browser signed in to the site; if you weren't signed in, sign in, then open the printed link again. Click Connect there, and paste the command it shows back into Claude Code: `/token-lens:connect tl1_…`. The code lasts 10 minutes.
 
 Then work on branches named with a Work item key, such as `TL-14-panel`. Usage on other branches counts as Unattributed tokens, which only you and Jira admins see.
 

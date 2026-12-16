@@ -4,9 +4,10 @@
 #
 #   /token-lens:connect <site>    acme, acme.atlassian.net or a URL on the site.
 #       Makes a 256-bit secret S, keeps it in ${CLAUDE_PLUGIN_DATA}/pending
-#       (0600), and opens the Connect page with only H = base64url(SHA-256(S))
+#       (0600), and opens TokenLens in Jira's personal settings with only
+#       H = base64url(SHA-256(S))
 #       and this machine's hostname in the link.
-#   /token-lens:connect tl1_...   The code the Connect page shows.
+#   /token-lens:connect tl1_...   The code that page shows.
 #       Checks that it names a Forge web trigger, POSTs /activate with
 #       `Authorization: Bearer S` and {nonce}, and on 200 revokes the
 #       machine's previous secret, if any, with /revoke at that secret's own
@@ -33,7 +34,7 @@ here=$(dirname "$0")
 
 USAGE='Usage:
   /token-lens:connect <site>     e.g. /token-lens:connect acme.atlassian.net
-  /token-lens:connect <code>     the tl1_ code the Connect page shows'
+  /token-lens:connect <code>     the tl1_ code '"$TOKENLENS_PAGE"' shows'
 
 # site_host TEXT: the site's host from `acme`, `acme.atlassian.net` or a URL
 # on it, lowercased; fails on anything else.
@@ -81,7 +82,10 @@ open_browser() {
     esac
 }
 
-# start SITE: step 1, making S and opening the Connect page.
+# start SITE: step 1, making S and opening TokenLens in the developer's Jira
+# personal settings, at the route the personal settings page reads (spec §6.1,
+# ADR 0007). The path is a contract: common/src/connect.ts's
+# personalSettingsPath, which the tests check this against.
 start() {
     host=$(site_host "$1") || finish "TokenLens: \"$1\" isn't a Jira site. Give its name, like acme or acme.atlassian.net.
 
@@ -95,14 +99,14 @@ $USAGE"
 label=$label
 secret=$secret" || finish "TokenLens: could not write $data/pending."
 
-    link="https://$host/jira/apps/$TOKENLENS_APP_ID/$TOKENLENS_ENV_ID/connect/$hash/$(url_encode "$label")"
+    link="https://$host/jira/settings/personal/apps/$TOKENLENS_APP_ID/$TOKENLENS_ENV_ID/connect/$hash/$(url_encode "$label")"
     current=
     if [ -f "$data/credential" ]; then
         current="
 This machine is connected to $(file_value "$data/credential" site) now; connecting again replaces that."
     fi
     if open_browser "$link"; then
-        opened="Opened the Connect page in your browser. If it didn't open, open this link in a browser signed in to $host:"
+        opened="Opened $TOKENLENS_PAGE, in your browser. If it didn't open, open this link in a browser signed in to $host:"
     else
         opened="Open this link in a browser signed in to $host:"
     fi
@@ -132,7 +136,7 @@ revoke_previous() {
     fi
     case $old_status in
         damaged)
-            printf "\nTokenLens couldn't disconnect its %s which may still be active: its credential here was damaged, so nothing was sent. Disconnect it from your connected computers on TokenLens's Connect page there.\n" \
+            printf "\nTokenLens couldn't disconnect its %s which may still be active: its credential here was damaged, so nothing was sent. Disconnect it from your connected computers in $TOKENLENS_PAGE there.\n" \
                 "$old_name"
             return 0
             ;;
@@ -144,7 +148,7 @@ revoke_previous() {
         printf "\nTokenLens couldn't disconnect its %s which may still be active (%s). It kept that secret, and the next /token-lens:connect tries again.\n" \
             "$old_name" "$old_why"
     else
-        printf "\nTokenLens couldn't disconnect its %s which may still be active (%s). Disconnect it from your connected computers on TokenLens's Connect page there.\n" \
+        printf "\nTokenLens couldn't disconnect its %s which may still be active (%s). Disconnect it from your connected computers in $TOKENLENS_PAGE there.\n" \
             "$old_name" "$old_why"
     fi
 }
@@ -157,7 +161,7 @@ undo_activation() {
     case $(post_bearer "$secret" "$url/revoke" '{}' 10) in
         200 | 401 | 404) printf 'so the new connection was undone' ;;
         *)
-            printf "and the new connection couldn't be undone, so it may still be active: disconnect %s from your connected computers on TokenLens's Connect page on %s" \
+            printf "and the new connection couldn't be undone, so it may still be active: disconnect %s from your connected computers in $TOKENLENS_PAGE on %s" \
                 "$label" "$host"
             ;;
     esac
@@ -213,23 +217,23 @@ See what is sent with /token-lens:status; keep a repository out with /token-lens
 
 # activate CODE: step 3, activating S with the code's nonce.
 activate() {
-    again="Click Connect on the Connect page again for a new code, or run /token-lens:connect <site> to start over."
+    again="Click Connect again in $TOKENLENS_PAGE for a new code, or run /token-lens:connect <site> to start over."
     code_body=${1#tl1_}
-    is_base64url "$code_body" || finish "TokenLens: that isn't a whole connect code. Copy it again from the Connect page."
+    is_base64url "$code_body" || finish "TokenLens: that isn't a whole connect code. Copy it again from $TOKENLENS_PAGE."
     payload=$(base64url_decode "$code_body") ||
-        finish "TokenLens: that isn't a whole connect code. Copy it again from the Connect page."
+        finish "TokenLens: that isn't a whole connect code. Copy it again from $TOKENLENS_PAGE."
     # One line, one space: the URL, then the nonce.
     case $payload in
         *"$nl"* | *' '*' '*) payload= ;;
     esac
     case $payload in
         ?*' '?*) ;;
-        *) finish "TokenLens: that isn't a whole connect code. Copy it again from the Connect page." ;;
+        *) finish "TokenLens: that isn't a whole connect code. Copy it again from $TOKENLENS_PAGE." ;;
     esac
     url=${payload% *}
     nonce=${payload##* }
     if ! is_trigger_url "$url" || ! is_base64url "$nonce" || [ ${#nonce} -gt 64 ]; then
-        finish "TokenLens: this code doesn't point at a TokenLens web trigger, so nothing was sent. Copy the code from the Connect page on your Jira site."
+        finish "TokenLens: this code doesn't point at a TokenLens web trigger, so nothing was sent. Copy the code from $TOKENLENS_PAGE."
     fi
 
     [ -f "$data/pending" ] ||

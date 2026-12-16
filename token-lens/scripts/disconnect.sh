@@ -18,6 +18,8 @@
 # shellcheck shell=sh
 
 here=$(dirname "$0")
+# shellcheck source=app.sh
+. "$here/app.sh"
 # shellcheck source=lib.sh
 . "$here/lib.sh"
 
@@ -62,7 +64,7 @@ case $status in
         ;;
     damaged)
         # It can't be sent safely, and nothing on this machine can use it.
-        finish_deleting "TokenLens: this machine's credential was damaged, so it was deleted without telling $site. If $label is still listed among your connected computers on TokenLens's Connect page on $site, disconnect it there."
+        finish_deleting "TokenLens: this machine's credential was damaged, so it was deleted without telling $site. If $label is still listed among your connected computers in $TOKENLENS_PAGE on $site, disconnect it there."
         ;;
     400)
         finish 'TokenLens could not read the request. Update the token-lens plugin, then run /token-lens:disconnect again. This machine is still connected.'
